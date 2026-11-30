@@ -1,36 +1,35 @@
 # ================================================================================
 # CAS GraphQL API — GraphQL Schema (SDL)
-# Version: v0.30.5
+# Version: v0.34.0
 #
-# This file combines every .graphqls schema module from the CAS GraphQL API into a
-# single, ordered, read-through reference. It is generated for publishing —
-# the source of truth is the versioned multi-file schema shipped with the API.
+# This file combines the CAS GraphQL API schema into a single, ordered,
+# read-through reference. It reflects the schema deployed in production as of
+# v0.34.0.
 #
 # Contents (in order):
-#   1.  Root Schema & Scalars       — schema.graphqls
-#   2.  Validation Directives       — directive.graphqls
-#   3.  Shared Range Inputs         — range.graphqls
-#   4.  Pagination                  — paging.graphqls
-#   5.  Structure Search            — structure.graphqls
-#   6.  Substances                  — substance.graphqls
-#   7.  Biosequences                — biosequence.graphqls
-#   8.  Reactions                   — reaction.graphqls
-#   9.  Properties                  — property.graphqls
-#   10. Hazards (GHS)               — hazard.graphqls
-#   11. Commercial Catalogs         — catalog.graphqls
-#   12. Concepts (Controlled Vocab) — concept.graphqls
-#   13. Documents (Patents/Journal) — document.graphqls
-#   14. Document Findings           — finding.graphqls
+#   1.  Root Schema & Scalars
+#   2.  Validation Directives
+#   3.  Shared Range Inputs
+#   4.  Pagination
+#   5.  Structure Search
+#   6.  Substances
+#   7.  Biosequences
+#   8.  Reactions
+#   9.  Properties
+#   10. Hazards (GHS)
+#   11. Commercial Catalogs
+#   12. Concepts (Controlled Vocab)
+#   13. Documents (Patents/Journal)
+#   14. Document Findings
+#   15. Bioactivity (Assays)
 #
-# Each section below is reproduced verbatim from its source module, with a
-# banner noting the originating file. Query fields are additive: the root
-# `Query` type is declared once (Root Schema) and each domain module extends
-# it (`extend type Query { ... }`) with its own query entry point(s).
+# Query fields are additive: the root `Query` type is declared once (Root Schema)
+# and each domain section extends it (`extend type Query { ... }`) with its own
+# query entry point(s).
 # ================================================================================
 
 # ================================================================================
 # 1. ROOT SCHEMA & SCALARS
-# Source file: schema.graphqls
 # Base scalars (Date, JSON), the root Query type, and a cross-domain auth enum (AuthModule) used by authorization directives elsewhere in the API.
 # ================================================================================
 
@@ -53,7 +52,6 @@ enum AuthModule {
 
 # ================================================================================
 # 2. VALIDATION DIRECTIVES
-# Source file: directive.graphqls
 # Custom input-validation directives (@Range, @Min, @Expression, @ValidateRange, @ValidateStructureInput, @ValidateReactionParticipant, @ValidatePersonInfo, @ValidateNotClause) applied to input fields and arguments throughout the schema.
 # ================================================================================
 
@@ -77,7 +75,6 @@ directive @ValidateWhereClause on ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION
 
 # ================================================================================
 # 3. SHARED RANGE INPUTS
-# Source file: range.graphqls
 # Reusable range input types (FloatRange, IntegerRange, DateRange) used across query inputs wherever a bounded or inclusive value range can be searched.
 # ================================================================================
 
@@ -106,7 +103,6 @@ input DateRange {
 }
 # ================================================================================
 # 4. PAGINATION
-# Source file: paging.graphqls
 # PageParameters input, PageInformation type, the Page interface, and the per-domain *Page result wrapper types (DocumentPage, SubstancePage, ReactionPage, etc.).
 # ================================================================================
 
@@ -203,6 +199,16 @@ type PropertyFindingPage implements Page {
     pageInformation: PageInformation
 }
 
+type AssayPage implements Page {
+    assays: [Assay!]!
+    pageInformation: PageInformation
+}
+
+type AssayFindingPage implements Page {
+    assayFindings: [AssayFinding]
+    pageInformation: PageInformation
+}
+
 #type AnalyticalMethodPage implements Page {
 #    analyticalMethods: [AnalyticalMethod]
 #    pageInformation: PageInformation
@@ -215,7 +221,6 @@ type PropertyFindingPage implements Page {
 
 # ================================================================================
 # 5. STRUCTURE SEARCH
-# Source file: structure.graphqls
 # StructureSearchType enum (EXA, CSS, SSS, FAM, AS_DRAWN, SUBSTRUCTURE, SIMILARITY) shared by substance and reaction structure search inputs.
 # ================================================================================
 
@@ -230,12 +235,13 @@ enum StructureSearchType {
 }
 # ================================================================================
 # 6. SUBSTANCES
-# Source file: substance.graphqls
 # Core substance registry domain: substanceQuery, SubstanceInput/SubstanceStructureInput, the Substance interface, and its concrete implementations (SingleComponentSubstance, MultiComponentSubstance, AlloySubstance, TabularInorganicSubstance) plus their shared component/structure types.
 # ================================================================================
 
 extend type Query {
     # Searches the CAS Registry for substances by identifying criteria (RN, name, molecular formula/weight, InChIKey, structure, substance class, component RN), and returns only those substances that also satisfy any supplied property, hazard, document, or catalog criteria — e.g., a given molecular formula and a boiling point in a given range, or a given RN and an H225 hazard designation. Returns matching substance records with registry data, names/synonyms, classifications, and related information.
+    # Substance search with two-level boolean expression DSL.
+    # Supports AND / OR / NOT logic across all domain filters.
     substanceQuery(
         substanceInput: [SubstanceInput]
         propertyInput: [PropertyInput]
@@ -349,6 +355,7 @@ interface Substance {
         # Properties to display. Select one or more; omit to show all.
         displayProperties: [PropertyName]
     ): PropertyPage
+    assayPage(pageParameters: PageParameters): AssayPage
 }
 
 enum SubstanceClass {
@@ -482,6 +489,8 @@ type SingleComponentSubstance implements Substance & Component & StructureRepres
         # Properties to display. Select one or more; omit to show all.
         displayProperties: [PropertyName]
     ): PropertyPage
+    # Assays in which the substance was tested.
+    assayPage(pageParameters: PageParameters): AssayPage
     # Note providing additional descriptive information about the component.
     notes: String
     # Substance classifications of components (e.g., polymer, alloy, manual registration).
@@ -518,8 +527,6 @@ type RingSystem {
     graphNodeIdentifier: String!
     # Graph identifier for the ring system.
     graphIdentifier: String!
-    # Number of rings in the ring system.
-    numberOfRings: Int!
 }
 
 # Substance containing more than one discrete substance.
@@ -578,6 +585,8 @@ type MultiComponentSubstance implements Substance & StructureRepresentation {
         # Properties to display. Select one or more; omit to show all.
         displayProperties: [PropertyName]
     ): PropertyPage
+    # Assays in which the substance was tested.
+    assayPage(pageParameters: PageParameters): AssayPage
     # Canonical SMILES string representing the structure.
     canonicalSmiles: String
     # Isomeric SMILES string including stereochemistry and isotopic labeling
@@ -593,7 +602,7 @@ type MultiComponentSubstance implements Substance & StructureRepresentation {
     # Image representation of the structure (SVG format).
     images: [String]
     # Components making up the multicomponent substance.
-    components: [SingleComponent]
+    components: [Component]
     # Multiplier indicating repetition of components (often for polymers).
     multiplier: String
 }
@@ -614,6 +623,22 @@ type SingleComponent implements Component {
     coefficientValue: Int
     # Fractional coefficient for this component.
     coefficientFraction: Fraction
+}
+
+# Describes a lone atom or ion in a multicomponent substance (e.g., Na+, water of hydration).
+type SingleAtomFragmentComponent implements Component {
+    # Molecular formula for the component expressed in Hill order.
+    molecularFormula: String
+    # Display name for the component.
+    displayName: String
+    # Note providing additional descriptive information about the component.
+    notes: String
+    # Substance classifications of components (e.g., polymer, alloy, manual registration).
+    componentClass: [SubstanceClass]
+    # Element symbol of the fragment.
+    element: String
+    # Image representation of the fragment (SVG format).
+    images: [String]
 }
 
 # Describes a metallic substance consisting of two or more elements.
@@ -672,6 +697,8 @@ type AlloySubstance implements Substance & StructureRepresentation{
         # Properties to display. Select one or more; omit to show all.
         displayProperties: [PropertyName]
     ): PropertyPage
+    # Assays in which the substance was tested.
+    assayPage(pageParameters: PageParameters): AssayPage
     # Canonical SMILES string representing the structure.
     canonicalSmiles: String
     # Isomeric SMILES string including stereochemistry and isotopic labeling
@@ -766,6 +793,8 @@ type TabularInorganicSubstance implements Substance & StructureRepresentation {
         # Properties to display. Select one or more; omit to show all.
         displayProperties: [PropertyName]
     ): PropertyPage
+    # Assays in which the substance was tested.
+    assayPage(pageParameters: PageParameters): AssayPage
     # Canonical SMILES string representing the structure.
     canonicalSmiles: String
     # Isomeric SMILES string including stereochemistry and isotopic labeling
@@ -807,12 +836,13 @@ type TabularInorganicComponent implements Component {
 
 # ================================================================================
 # 7. BIOSEQUENCES
-# Source file: biosequence.graphqls
 # Nucleic-acid and protein/peptide sequence domain: biosequenceQuery, BiosequenceInput, the Biosequence type (implements Substance & StructureRepresentation), strand/modification detail types, GenBank data, and patent sequence annotations.
 # ================================================================================
 
 extend type Query {
     # Searches CAS-registered biosequences (nucleic acids and proteins/peptides) by identifying criteria (RN, name, sequence, substance class, strand count/length, modification status), and returns only those biosequences that also satisfy any supplied hazard, document, or catalog criteria — e.g., a sequence match that's also commercially available in a supplier catalog, or that carries a specific hazard designation. Returns matching biosequence records with registry data, strand/modification details, and related structures.
+    # Biosequence search with two-level boolean expression DSL.
+    # Supports AND / OR / NOT logic across all domain filters.
     biosequenceQuery(
         biosequenceInput: [BiosequenceInput],
         hazardInput: [HazardInput]
@@ -952,6 +982,8 @@ type Biosequence implements Substance & StructureRepresentation {
         # Properties to display. Select one or more; omit to show all.
         displayProperties: [PropertyName]
     ): PropertyPage
+    # Assays in which the substance was tested.
+    assayPage(pageParameters: PageParameters): AssayPage
     # Canonical SMILES string representing the structure.
     canonicalSmiles: String
     # Isomeric SMILES string including stereochemistry and isotopic labeling
@@ -966,6 +998,8 @@ type Biosequence implements Substance & StructureRepresentation {
     molFileV3: String
     # Image representation of the structure (SVG format).
     images: [String]
+    # Components making up the biosequence when it is a multicomponent substance (e.g., a peptide salt or hydrate).
+    components: [Component]
     # Total length of the biosequence in base units.
     totalLength: Int!
     # Morphology descriptor for the biosequence (e.g., multistranded, multi-chain).
@@ -1083,12 +1117,13 @@ type GenbankFeature {
 }
 # ================================================================================
 # 8. REACTIONS
-# Source file: reaction.graphqls
 # CAS-indexed reaction domain: reactionQuery, ReactionInput (participants, conditions, transformations), the Reaction type (stages, procedure, products), and the full ReactionTransformation named-reaction enum.
 # ================================================================================
 
 extend type Query {
     # Searches CAS-indexed chemical reactions by internal reaction ID, reaction type (full/half/failed), named transformation, participants, reaction scheme, or entry date. Returns matching reactions including products, stages, procedure text, and scale.
+    # Reaction search with two-level boolean expression DSL.
+    # Supports AND / OR / NOT logic across all domain filters.
     reactionQuery(
         reactionInput: [ReactionInput]
         whereReaction: WhereReaction @ValidateWhereClause
@@ -1146,8 +1181,6 @@ input ConditionInput {
     pressure: PressureInput
     # Temperature value or range (e.g., °C default; rt ≈ ambient).
     temperature: TemperatureInput
-    # Duration value or range (e.g., h, min, s; “overnight” shorthand permissible).
-    duration: DurationInput
 }
 
 # Query reactions by the pressure condition when reported by the author or publication.
@@ -1202,23 +1235,10 @@ enum DurationUnit {
     MONTHS
 }
 
-input ReactionStructureInput {
-    # Base64 encoded CXF representing the full reaction scheme.
-    CXF: String
-    # Reaction SMILES in the following formats are accepted: rct>>prd; rct.rct>>prd.prd; rct>rgt>prd; rct>>; >>prd
-    reactionSMILES: String
-    searchType: ReactionSearchType
-}
-
 enum ReactionType {
     FULL
     HALF
     FAILED
-}
-
-enum ReactionSearchType {
-    AS_DRAWN
-    SUBSTRUCTURE
 }
 
 # Describes a chemical transformation process.
@@ -1931,14 +1951,8 @@ enum ReactionTransformation {
 }
 # ================================================================================
 # 9. PROPERTIES
-# Source file: property.graphqls
-# Physical/chemical property domain: propertyQuery, PropertyInput, the Property type, and the PropertyName enum of measurable property kinds.
+# Physical/chemical property domain: PropertyInput (used via propertyInput on substanceQuery), the Property type, and the PropertyName enum of measurable property kinds.
 # ================================================================================
-
-extend type Query {
-    # Searches experimental and/or predicted physical/chemical property values (e.g., melting point, boiling point, density) by substance CAS Registry Number, property name, or value range. Returns matching property records with their reported value, measurement conditions, and predicted/preferred-value flags.
-    propertyQuery(propertyInput: PropertyInput, pageParameters: PageParameters): PropertyPage
-}
 
 # Describes the search inputs to query substance properties. Multiple inputs are evaluated with AND by default.
 input PropertyInput {
@@ -2042,12 +2056,13 @@ enum PropertyName {
 }
 # ================================================================================
 # 10. HAZARDS (GHS)
-# Source file: hazard.graphqls
 # GHS hazard classification domain: hazardQuery, HazardInput, HazardDesignation/HazardAssignment/HazardSymbol types, and the HazardCode enum.
 # ================================================================================
 
 extend type Query {
     # Searches GHS hazard designations by substance CAS Registry Number or hazard code (e.g., H225). Returns matching hazard designations, including signal word, pictograms, hazard statements, and the issuing authority/jurisdiction.
+    # Hazard search with two-level boolean expression DSL.
+    # Supports AND / OR / NOT logic across all domain filters.
     hazardQuery(
         hazardInput: [HazardInput]
         whereHazard: WhereHazard @ValidateWhereClause
@@ -2059,7 +2074,8 @@ extend type Query {
 input HazardInput {
     # Unique CAS Registry Number assigned to the substance.
     RN: String
-    # Hazard code (e.g., “H225”, “H314”).
+    # Hazard code(s) to match (e.g., "H225", "H314"). Multiple codes must come from the same designation; use separate
+    # hazardInput entries to match codes from different designations for cross-domain searches.
     code: [HazardCode]
 }
 
@@ -2274,12 +2290,13 @@ enum HazardCode {
 
 # ================================================================================
 # 11. COMMERCIAL CATALOGS
-# Source file: catalog.graphqls
 # Supplier catalog domain: catalogQuery, CatalogInput, CatalogItem and its component/offering/distributor types, and related availability/purity/quantity enums.
 # ================================================================================
 
 extend type Query {
     # Searches commercial supplier catalog listings for a substance by CAS Registry Number, supplier name, purity, quantity, availability/stock status, or shipping timeframe. Returns matching catalog items (product name, pricing/quantity offerings, purity, supplier links, and the linked substance).
+    # Catalog search with two-level boolean expression DSL.
+    # Supports AND / OR / NOT logic across all domain filters.
     catalogQuery(
         catalogInput: [CatalogInput]
         whereCatalog: WhereCatalog @ValidateWhereClause
@@ -2439,14 +2456,15 @@ enum Purity {
 
 # ================================================================================
 # 12. CONCEPTS (CONTROLLED VOCABULARY)
-# Source file: concept.graphqls
 # CAS Lexicon controlled-vocabulary domain: conceptQuery, ConceptInput, the Concept type (with broader/narrower/related hierarchy), and the SubjectCategory enum.
 # ================================================================================
 
 extend type Query {
     # Searches the CAS controlled vocabulary/thesaurus of subject concepts (e.g., reaction types, apparatus, techniques) name, subject category, or scope note. Returns matching concepts with their synonyms and broader/narrower/related-concept relationships. If the concepts are being used to create a document query, it is recommended that query for children of a particular concept for comprehensiveness.
+    # Concept search with two-level boolean expression DSL.
+    # Supports AND / OR / NOT logic across all domain filters.
     conceptQuery(
-        conceptInput: ConceptInput
+        conceptInput: [ConceptInput]
         whereConcept: WhereConcept @ValidateWhereClause
         pageParameters: PageParameters
     ): ConceptPage
@@ -2555,17 +2573,18 @@ enum SubjectCategory {
 
 # ================================================================================
 # 13. DOCUMENTS (PATENTS & JOURNALS)
-# Source file: document.graphqls
 # Source document domain: documentQuery, DocumentInput, the Document interface with Patent and Journal implementations, and supporting person/citation/classification types and enums.
 # ================================================================================
 
 extend type Query {
     # Searches the CAS literature and patent collection by bibliographic criteria (title, DOI, publication date, author/inventor, patent number, classification codes, keywords, etc.), optionally scoped to documents indexed with a specific substance, concept, or biosequence.
+    # Document search with two-level boolean expression DSL.
+    # Supports AND / OR / NOT logic across all domain filters.
     documentQuery(
-        documentInput: [DocumentInput],
-        substanceInput: [SubstanceInput],
-        conceptInput: [ConceptInput],
-        biosequenceInput: [BiosequenceInput],
+        documentInput: [DocumentInput]
+        substanceInput: [SubstanceInput]
+        conceptInput: [ConceptInput]
+        biosequenceInput: [BiosequenceInput]
         whereDocument: WhereDocument @ValidateWhereClause
         whereSubstance: WhereSubstance @ValidateWhereClause
         whereConcept: WhereConcept @ValidateWhereClause
@@ -2687,6 +2706,8 @@ interface Document {
     citationsOutsideCollection: [ExternalCitation]
     reactionFindingPage(pageParameters: PageParameters): ReactionFindingPage
     propertyFindingPage(pageParameters: PageParameters): PropertyFindingPage
+    # Assay findings reported in the document.
+    assayFindingPage(pageParameters: PageParameters): AssayFindingPage
 }
 
 # Specialized document type representing an intellectual property publication issued by a patent office.
@@ -2779,6 +2800,8 @@ type Patent implements Document  {
     citationsOutsideCollection: [ExternalCitation]
     reactionFindingPage(pageParameters: PageParameters): ReactionFindingPage
     propertyFindingPage(pageParameters: PageParameters): PropertyFindingPage
+    # Assay findings reported in the document.
+    assayFindingPage(pageParameters: PageParameters): AssayFindingPage
 }
 
 # Describes a scholarly or scientific publication originating from a periodical source.
@@ -2843,6 +2866,8 @@ type Journal implements Document {
     citationsOutsideCollection: [ExternalCitation]
     reactionFindingPage(pageParameters: PageParameters): ReactionFindingPage
     propertyFindingPage(pageParameters: PageParameters): PropertyFindingPage
+    # Assay findings reported in the document.
+    assayFindingPage(pageParameters: PageParameters): AssayFindingPage
     # Company/organization affiliations associated with the document.
     companyOrganizations: [CompanyOrganization]
 }
@@ -3558,6 +3583,16 @@ type ExternalCitation {
     label: String
     # Identifiers associated with the citation (context/value pairs such as PubMed ID).
     identifier: [ReferenceIdentifier]
+    # Full citation string (used for display and fallback scenarios).
+    citation: String
+    # Display patent number of the cited patent.
+    patentNumber: String
+    # Digital Object Identifier (DOI) for the referenced document.
+    doi: String
+    # PubMed identifier for referenced documents from the Medline collection.
+    pubMedId: String
+    # URL associated with the referenced document.
+    url: String
 }
 
 # Represents a contextual identifier associated with a document from an external citation.
@@ -3570,7 +3605,6 @@ type ReferenceIdentifier {
 
 # ================================================================================
 # 14. DOCUMENT FINDINGS
-# Source file: finding.graphqls
 # Cross-domain CAS-curated findings that tie substances, concepts, properties, and reactions back to the documents they were extracted from (DocumentFinding interface and its Substance/Concept/Property/Reaction finding implementations).
 # ================================================================================
 
@@ -3618,6 +3652,138 @@ type ReactionFinding implements DocumentFinding {
 type Role {
     description: String
     code: String
+}
+
+
+# ================================================================================
+# 15. BIOACTIVITY (ASSAYS)
+# Assays in which substances were tested (targets, biological systems, measurements), with source
+# attribution. Reached via `assayPage` on substances/biosequences and `assayFindingPage` on documents.
+# ================================================================================
+
+# An experiment in which a substance was tested.
+type Assay {
+    # Name of the assay.
+    name: String
+    # Biological target of the assay; assays with more than one target are excluded.
+    target: Target
+    # Type of assay (e.g., binding, toxicity).
+    type: AssayType
+    # Biological system (cell, organ, organism) the assay was run in.
+    biologicalSystem: BiologicalSystem
+    # Experimental conditions, each rendered as display text (e.g., "pH 7.0").
+    conditions: [String]
+    # Measured results of the assay.
+    measurements: [Measurement!]!
+    # Organism the assay was run in.
+    organism: String
+    # Procedure used to perform the assay.
+    procedure: String
+    # Route by which the substance was administered (e.g., intraperitoneal).
+    routeOfAdministration: String
+    # Source attribution of the assay (CAS document or external citation).
+    assayFinding: AssayFinding
+}
+
+# An assay finding reported in a document.
+type AssayFinding implements DocumentFinding {
+    # Assay the finding reports.
+    assay: Assay!
+    # Citation of the source when it is outside the CAS document collection.
+    source: ExternalCitation
+    # Document the finding comes from, when it is in the CAS document collection.
+    document: Document
+    # Substance tested in the assay.
+    substance: Substance!
+}
+
+# Biological system (cell, organ, organism) in which an assay was run.
+type BiologicalSystem {
+    # Cell type used in the assay.
+    cell: String
+    # Additional detail about the cell type.
+    cellDetail: String
+    # Whether the experiment was in vitro or in vivo.
+    experimentType: ExperimentType
+    # Organ used in the assay.
+    organ: String
+    # Additional detail about the organ.
+    organDetail: String
+    # Name of the species in which the assay was conducted or from which the cell line was established.
+    organism: String
+    # Additional detail about the organism (e.g., strain).
+    organismDetail: String
+}
+
+# A measured result of an assay.
+type Measurement {
+    # Category of the measurement.
+    category: Category!
+    # Function of the substance in the assay (e.g., inhibitor, inducer).
+    function: String
+    # CAS-normalized measurement parameter (e.g., IC50, NOEL).
+    parameter: String!
+    # Additional detail about the measurement parameter.
+    parameterDetail: String
+    # Negative log of the measured value (pX value).
+    pValue: Float
+    # Display text of the measured value (e.g., "20 mg/kg/day").
+    value: String!
+}
+
+# A biological target of an assay.
+type Target {
+    # Gene that encodes the target protein.
+    gene: String
+    # Display name of the target.
+    name: String
+    # Type of target.
+    type: TargetType
+    # UniProt accession of the target protein.
+    uniprot: String
+}
+
+enum AssayType {
+    ABSORPTION
+    ANIMAL_MODEL
+    BINDING
+    CELL_BASED
+    CELL_FREE
+    CLINICAL_TRIAL_LIKE_ANIMAL_STUDY
+    CLINICAL_TRIAL_USING_HUMANS
+    CLOGP
+    DISTRIBUTION
+    ENZYME
+    EXCRETION
+    FUNCTIONAL
+    HEPATOCELLULAR_CARCINOMA
+    LOGD
+    LOGP
+    METABOLISM
+    NON_CLINICAL_TRIAL_ADME_STUDY
+    PHYSIOCHEMICAL_PROPERTIES
+    PKA
+    QUALITATIVE
+    SOLUBILITY
+    TOXICITY
+}
+
+enum Category {
+    ADME
+    PAC
+    TOX
+}
+
+enum ExperimentType {
+    IN_VITRO
+    IN_VIVO
+}
+
+enum TargetType {
+    BIOMOLECULE
+    CELL_LINE
+    ORGANISM
+    PROTEIN
 }
 
 
