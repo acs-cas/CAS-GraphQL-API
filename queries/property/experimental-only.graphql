@@ -1,18 +1,25 @@
 # Restrict results to experimentally measured values only, excluding
 # predicted values, by setting isPredicted: false.
-query ExperimentalOnly($input: PropertyInput) {
-  propertyQuery(propertyInput: $input, pageParameters: { page: 1, pageSize: 5 }) {
-    properties {
-      name
-      value
-      isPredicted
-      isPreferredValue
-    }
-    pageInformation {
-      totalItems
+# showSearchedPropertyOnly: true limits propertyPage to the matching values;
+# without it, propertyPage lists every property reported for the substance.
+query ExperimentalOnly($input: [PropertyInput]) {
+  substanceQuery(propertyInput: $input) {
+    substances {
+      RN
+      propertyPage(pageParameters: { page: 1, pageSize: 5 }) {
+        properties {
+          name
+          value
+          isPredicted
+          isPreferredValue
+        }
+        pageInformation {
+          totalItems
+        }
+      }
     }
   }
 }
 
 # Variables:
-# { "input": { "RN": "58-08-2", "name": "DENSITY", "isPredicted": false } }
+# { "input": [{ "RN": "58-08-2", "name": "DENSITY", "isPredicted": false, "showSearchedPropertyOnly": true }] }

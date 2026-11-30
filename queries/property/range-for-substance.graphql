@@ -1,17 +1,24 @@
 # Find a substance's property values within a range (RN-scoped).
-query PropertyRangeForRN($input: PropertyInput) {
-  propertyQuery(propertyInput: $input, pageParameters: { page: 1, pageSize: 5 }) {
-    properties {
-      name
-      value
-      isPredicted
-      isPreferredValue
-    }
-    pageInformation {
-      totalItems
+# showSearchedPropertyOnly: true limits propertyPage to the matching values;
+# without it, propertyPage lists every property reported for the substance.
+query PropertyRangeForRN($input: [PropertyInput]) {
+  substanceQuery(propertyInput: $input) {
+    substances {
+      RN
+      propertyPage(pageParameters: { page: 1, pageSize: 5 }) {
+        properties {
+          name
+          value
+          isPredicted
+          isPreferredValue
+        }
+        pageInformation {
+          totalItems
+        }
+      }
     }
   }
 }
 
 # Variables:
-# { "input": { "RN": "58-08-2", "name": "MELTING_POINT", "value": { "low": 230, "high": 240 } } }
+# { "input": [{ "RN": "58-08-2", "name": "MELTING_POINT", "value": { "low": 230, "high": 240 }, "showSearchedPropertyOnly": true }] }

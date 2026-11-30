@@ -1,6 +1,6 @@
 # Find the top-of-hierarchy concept(s) for a subject category (no
 # broader term), and list their immediate children.
-query TopMemberConcepts($input: ConceptInput) {
+query TopMemberConcepts($input: [ConceptInput]) {
   conceptQuery(conceptInput: $input, pageParameters: { page: 1, pageSize: 5 }) {
     concept {
       afk

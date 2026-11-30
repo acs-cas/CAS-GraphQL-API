@@ -1,18 +1,25 @@
 # Look up all reported values of one specific property for one substance.
-query PropertyForRN($input: PropertyInput) {
-  propertyQuery(propertyInput: $input, pageParameters: { page: 1, pageSize: 5 }) {
-    properties {
-      name
-      value
-      condition
-      isPredicted
-      isPreferredValue
-    }
-    pageInformation {
-      totalItems
+# showSearchedPropertyOnly: true limits propertyPage to the searched property;
+# without it, propertyPage lists every property reported for the substance.
+query PropertyForRN($input: [PropertyInput]) {
+  substanceQuery(propertyInput: $input) {
+    substances {
+      RN
+      propertyPage(pageParameters: { page: 1, pageSize: 5 }) {
+        properties {
+          name
+          value
+          condition
+          isPredicted
+          isPreferredValue
+        }
+        pageInformation {
+          totalItems
+        }
+      }
     }
   }
 }
 
 # Variables:
-# { "input": { "RN": "58-08-2", "name": "MELTING_POINT" } }
+# { "input": [{ "RN": "58-08-2", "name": "MELTING_POINT", "showSearchedPropertyOnly": true }] }
