@@ -7,7 +7,7 @@
 # this particular combination (numberOfComponents alone, molecularWeight
 # alone) time out when queried unscoped against the 248M-document domain
 # -- an unscoped broad cross-domain filter is slow, the same
-# characteristic documented for propertyQuery/substanceQuery elsewhere in
+# characteristic documented for substanceQuery elsewhere in
 # this project. Scoping both fields together (as below) is what keeps
 # this fast.
 query MultiFieldAnd {
