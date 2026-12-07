@@ -1,0 +1,24 @@
+# Look up a substance and, in the same call, page through the assays it was
+# tested in (target, biological system, measurements, source document) via
+# the nested assayPage field. assayPage takes only pageParameters, so any
+# narrowing (by target, category, or pX) is done client-side.
+# RN 58-08-2 = caffeine.
+query SubstanceBioactivity($inputs: [SubstanceInput]) {
+  substanceQuery(substanceInput: $inputs) {
+    substances {
+      RN
+      preferredName
+      assayPage(pageParameters: { page: 1, pageSize: 100 }) {
+        assays {
+          name
+          type
+          target { name genes type uniprot }
+          biologicalSystem { experimentType organism }
+          measurements { category parameter value pValue function }
+          assayFinding { document { CAN title } }
+        }
+        pageInformation { totalItems totalPages }
+      }
+    }
+  }
+}

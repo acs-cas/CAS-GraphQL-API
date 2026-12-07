@@ -1,0 +1,19 @@
+# Page through a substance's assays and return each target's variants
+# (mutant forms of the target tested). variants is null for assays on the
+# unmutated target, so keep only rows with variants client-side, and step
+# $page up to pageInformation.totalPages to scan more of the assay list.
+# RN 943319-70-8 = ponatinib.
+query SubstanceTargetVariants($inputs: [SubstanceInput], $page: Int) {
+  substanceQuery(substanceInput: $inputs) {
+    substances {
+      assayPage(pageParameters: { page: $page, pageSize: 100 }) {
+        assays {
+          target { name genes variants }
+          measurements { parameter value pValue }
+          assayFinding { document { CAN } }
+        }
+        pageInformation { totalItems totalPages }
+      }
+    }
+  }
+}
