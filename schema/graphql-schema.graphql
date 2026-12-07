@@ -1,10 +1,10 @@
 # ================================================================================
 # CAS GraphQL API — GraphQL Schema (SDL)
-# Version: v0.34.0
+# Version: v0.34.3
 #
 # This file combines the CAS GraphQL API schema into a single, ordered,
 # read-through reference. It reflects the schema deployed in production as of
-# v0.34.0.
+# v0.34.3.
 #
 # Contents (in order):
 #   1.  Root Schema & Scalars
@@ -3733,14 +3733,16 @@ type Measurement {
 
 # A biological target of an assay.
 type Target {
-    # Gene that encodes the target protein.
-    gene: String
+    # Genes that encode the target protein; one preferred Gene symbol per encoding-gene.
+    genes: [String]
     # Display name of the target.
     name: String
     # Type of target.
     type: TargetType
     # UniProt accession of the target protein.
     uniprot: String
+    # Protein sequence variants (mutations) of the target, e.g. "T315I" or "p.Gly12Asp".
+    variants: [String]
 }
 
 enum AssayType {
